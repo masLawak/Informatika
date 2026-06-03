@@ -1,93 +1,108 @@
-# app.py
+# app.py - ULTRA SINGKAT
 import streamlit as st
 import graphviz
 from ecommerce import EcommerceCatalog
 
-# 1. Inisialisasi State E-Commerce
+st.set_page_config(layout="wide", page_title="E-Commerce Catalog", page_icon="🛒")
+st.title("🛒 E-Commerce Catalog Manager")
+
+# Inisialisasi
 if 'catalog' not in st.session_state:
-    catalog = EcommerceCatalog("TokoPusat")
-    # Data Awal (Seeding)
-    catalog.add_category("TokoPusat", "Elektronik")
-    catalog.add_category("TokoPusat", "Pakaian")
-    catalog.add_product("Elektronik", "Laptop Asus", 15000000, 10)
-    catalog.add_product("Elektronik", "Smartphone", 5000000, 25)
-    catalog.add_category("Pakaian", "Pria")
-    catalog.add_product("Pria", "Kemeja Flanel", 150000, 50)
-    st.session_state.catalog = catalog
+    cat = EcommerceCatalog("TokoPusat")
+    cat.add_category("TokoPusat", "Elektronik")
+    cat.add_category("TokoPusat", "Pakaian")
+    cat.add_category("Elektronik", "Komputer")
+    cat.add_category("Elektronik", "Mobile")
+    cat.add_product("Komputer", "Laptop Asus", 8500000, 15)
+    cat.add_product("Komputer", "Desktop Gaming", 12000000, 8)
+    cat.add_product("Mobile", "Smartphone", 4500000, 25)
+    cat.add_product("Mobile", "Tablet", 5000000, 12)
+    cat.add_category("Pakaian", "Pria")
+    cat.add_category("Pakaian", "Wanita")
+    cat.add_product("Pria", "Kemeja", 250000, 50)
+    cat.add_product("Wanita", "Dress", 350000, 35)
+    st.session_state.catalog = cat
 
 fs = st.session_state.catalog
 
-# 2. Fungsi Rendering Rekursif Graphviz
-def render_graph(node, graph):
-    # Penentuan bentuk dan warna berdasarkan node_type
-    if node.node_type == "Root":
-        graph.node(node.name, node.name, shape="house", style="filled", fillcolor="#ffb6c1", fontname="Helvetica")
-    elif node.node_type == "Kategori":
-        graph.node(node.name, node.name, shape="folder", style="filled", fillcolor="#ffd700", fontname="Helvetica")
-    elif node.node_type == "Produk":
-        # Menampilkan detail data produk di dalam graf
-        harga = f"Rp {node.data['harga']:,}"
-        label = f"{node.name}\n{harga}\nStok: {node.data['stok']}"
-        graph.node(node.name, label, shape="note", style="filled", fillcolor="#98fb98", fontname="Helvetica")
+# Sidebar - Statistik
+with st.sidebar:
+    st.header("📊 Statistik")
+    stats = fs.get_statistics()
+    col1, col2 = st.columns(2)
+    col1.metric("📦 Produk", stats['total_produk'])
+    col2.metric("📁 Kategori", stats['total_kategori'])
+    col1.metric("🌳 Depth", stats['tree_height'])
+    col2.metric("📊 Node", stats['total_nodes'])
+    st.divider()
+    st.metric("💰 Nilai", f"Rp {stats['total_inventory_value']:,}")
+    st.metric("📦 Total Stok", stats['total_stock'])
 
-    # Rekursi untuk anak-anaknya dan pembuatan edge (garis penghubung)
-    for child in node.children:
-        render_graph(child, graph)
-        graph.edge(node.name, child.name)
+# Tabs
+tab1, tab2, tab3 = st.tabs(["➕ Tambah", "🗑️ Hapus", "📊 Visualisasi"])
 
-# 3. Antarmuka Pengguna (UI)
-st.set_page_config(layout="wide")
-st.title("🛒 E-Commerce Catalog Manager (Tree Data Structure)")
-
-col1, col2 = st.columns([1, 2])
-
-with col1:
-    st.header("Manajemen Katalog")
+# TAB 1: Tambah
+with tab1:
+    st.header("Tambah Kategori & Produk")
+    col1, col2 = st.columns(2)
+    categories = fs.get_all_categories()
     
-    # Mengambil list kategori aktif secara dinamis dari pohon
-    available_categories = fs.get_all_categories(fs.root)
-    
-    # Form Tambah Kategori
-    with st.expander("📁 Tambah Kategori Baru", expanded=True):
-        parent_cat = st.selectbox("Pilih Induk Kategori:", available_categories, key="sel_cat")
-        new_cat_name = st.text_input("Nama Kategori Baru:")
-        if st.button("Tambah Kategori"):
-            if new_cat_name:
+    with col1:
+        st.subheader("📁 Kategori")
+        with st.form("form_cat"):
+            parent = st.selectbox("Parent:", categories, key="p1")
+            name = st.text_input("Nama:")
+            if st.form_submit_button("Tambah", use_container_width=True):
                 try:
-                    fs.add_category(parent_cat, new_cat_name)
-                    st.success(f"Kategori '{new_cat_name}' berhasil ditambahkan!")
+                    fs.add_category(parent, name)
+                    st.success("✅ Sukses!")
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
-            else:
-                st.warning("Nama kategori tidak boleh kosong.")
-
-    # Form Tambah Produk
-    with st.expander("📦 Tambah Produk Baru", expanded=True):
-        parent_prod = st.selectbox("Masukkan ke Kategori:", available_categories, key="sel_prod")
-        new_prod_name = st.text_input("Nama Produk:")
-        prod_price = st.number_input("Harga (Rp):", min_value=0, step=1000)
-        prod_stock = st.number_input("Stok:", min_value=0, step=1)
-        
-        if st.button("Tambah Produk"):
-            if new_prod_name:
+    
+    with col2:
+        st.subheader("📦 Produk")
+        with st.form("form_prod"):
+            parent = st.selectbox("Kategori:", categories, key="p2")
+            name = st.text_input("Nama:")
+            price = st.number_input("Harga:", min_value=0, step=10000)
+            stock = st.number_input("Stok:", min_value=0, step=1)
+            if st.form_submit_button("Tambah", use_container_width=True):
                 try:
-                    fs.add_product(parent_prod, new_prod_name, int(prod_price), int(prod_stock))
-                    st.success(f"Produk '{new_prod_name}' berhasil ditambahkan!")
+                    fs.add_product(parent, name, int(price), int(stock))
+                    st.success("✅ Sukses!")
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
-            else:
-                st.warning("Nama produk tidak boleh kosong.")
 
-with col2:
-    st.header("Visualisasi Hierarki")
-    # Inisialisasi Digraph
+# TAB 2: Hapus
+with tab2:
+    st.header("Hapus Item")
+    deletable = fs.get_all_deletable_nodes()
+    
+    if deletable:
+        st.warning("⚠️ Hapus kategori = hapus semua produk di dalamnya")
+        with st.form("form_del"):
+            item = st.selectbox("Pilih:", deletable)
+            confirm = st.checkbox("Yakin?")
+            if st.form_submit_button("Hapus", use_container_width=True):
+                if confirm:
+                    try:
+                        fs.delete_item(item)
+                        st.success(f"✅ '{item}' dihapus!")
+                        st.rerun()
+                    except ValueError as e:
+                        st.error(str(e))
+                else:
+                    st.error("Centang dulu")
+
+# TAB 3: Visualisasi
+with tab3:
+    st.header("Visualisasi Tree")
     dot = graphviz.Digraph(engine="dot")
-    dot.attr(rankdir='TB') # Top to Bottom
-    
-    # Bangun graf mulai dari root
-    render_graph(fs.root, dot)
-    
-    # Tampilkan di Streamlit
+    dot.attr(rankdir='TB')
+    fs.generate_graphviz_structure(dot)
     st.graphviz_chart(dot, use_container_width=True)
+
+st.divider()
+st.caption("General Tree Implementation | UAS Struktur Data")
